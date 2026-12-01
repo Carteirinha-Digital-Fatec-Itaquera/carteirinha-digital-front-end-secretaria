@@ -231,8 +231,20 @@ function EmployeeRecord({ id }: { id: string }) {
                     <strong>{assignment.title}</strong>
                     <p>
                       Início: {dateLabel(assignment.startsOn)} · Término:{" "}
-                      {dateLabel(assignment.validUntil)}
+                      {assignment.validityPending
+                        ? "Pendente prorrogação"
+                        : assignment.contractType === "INDETERMINADO"
+                          ? "Indeterminada"
+                          : dateLabel(assignment.validUntil)}
                     </p>
+                    {assignment.contractType && (
+                      <p>
+                        Contrato:{" "}
+                        {assignment.contractType === "DETERMINADO"
+                          ? "Determinado"
+                          : "Indeterminado"}
+                      </p>
+                    )}
                   </div>
                   <span className={styles.status}>
                     {assignmentLabels[assignment.effectiveStatus]}

@@ -43,7 +43,15 @@ export interface EmployeeDetails extends EmployeeIdentity {
     title: string;
     startsOn: string | null;
     validUntil: string | null;
-    effectiveStatus: "ACTIVE" | "FUTURE" | "EXPIRED" | "ENDED" | "ARCHIVED";
+    effectiveStatus:
+      | "ACTIVE"
+      | "FUTURE"
+      | "EXPIRED"
+      | "ENDED"
+      | "ARCHIVED"
+      | "PENDING_EXTENSION";
+    contractType?: string | null;
+    validityPending?: boolean;
   }>;
 }
 export interface AccessStatus {

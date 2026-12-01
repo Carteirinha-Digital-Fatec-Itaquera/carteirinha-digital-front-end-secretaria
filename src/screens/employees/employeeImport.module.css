@@ -2,6 +2,79 @@
   margin: 0 0 24px;
   color: var(--app-color-muted);
 }
+.preview {
+  margin-top: 24px;
+}
+.preview h2,
+.processing h2 {
+  color: var(--app-color-primary);
+}
+.tableScroll {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 16px 0;
+}
+.tableScroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.tableScroll th,
+.tableScroll td {
+  border-bottom: 1px solid var(--app-color-input-border);
+  padding: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.tableScroll th {
+  background: var(--app-color-primary-soft);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.actions button {
+  background: var(--app-color-primary);
+  color: white;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 12px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.processing {
+  max-width: 560px;
+  display: grid;
+  gap: 16px;
+  text-align: center;
+}
+.processing p {
+  margin: 0;
+}
+.processing strong {
+  font-size: 2rem;
+  color: var(--app-color-primary);
+}
+.processing progress {
+  width: 100%;
+  height: 20px;
+  accent-color: var(--app-color-primary);
+}
+@media (max-width: 540px) {
+  .actions {
+    flex-direction: column;
+  }
+  .tableScroll th,
+  .tableScroll td {
+    min-width: 105px;
+    padding: 8px;
+  }
+}
 .disabledArea[aria-disabled="true"],
 .disabledArea[aria-disabled="true"]:hover {
   cursor: not-allowed;
