@@ -1,12 +1,21 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import EmployeeImport from "./EmployeeImport";
 vi.mock("../../components/menuLateral/MenuLateral", () => ({
   default: () => <nav>Menu</nav>,
 }));
-afterEach(cleanup);
-it("importação é apenas preparação visual, sem endpoint ou processamento", () => {
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+it("habilita seleção do modelo oficial, sem cadastrar ao selecionar ou soltar o arquivo", async () => {
   const fetch = vi.spyOn(globalThis, "fetch");
   render(
     <MemoryRouter initialEntries={["/funcionarios/importar"]}>
@@ -16,33 +25,22 @@ it("importação é apenas preparação visual, sem endpoint ou processamento", 
       </Routes>
     </MemoryRouter>,
   );
-  expect(
-    screen.getByRole("heading", { name: "Importar Funcionários" }),
-  ).toBeInTheDocument();
   const file = screen.getByLabelText("Selecionar planilha de funcionários");
-  expect(file).toBeDisabled();
-  expect(file).not.toHaveAttribute("accept");
-  expect(
-    screen.getByRole("button", { name: "Selecionar planilha" }),
-  ).toBeDisabled();
+  await waitFor(() => expect(file).not.toBeDisabled());
+  expect(file).toHaveAttribute("accept", ".xlsx,.csv");
   fireEvent.change(file, {
-    target: { files: [new File(["synthetic"], "ficticia.csv")] },
+    target: { files: [new File(["synthetic"], "ficticia.xlsx")] },
   });
+  expect(
+    screen.getByRole("button", { name: "Analisar planilha" }),
+  ).not.toBeDisabled();
   fireEvent.drop(
-    screen.getByRole("region", {
-      name: "Importação de funcionários em preparação",
-    }),
+    screen.getByRole("region", { name: "Importação de funcionários" }),
     { dataTransfer: { files: [] } },
   );
   expect(fetch).not.toHaveBeenCalled();
-  expect(
-    screen.getByText(
-      "A importação de funcionários estará disponível após a definição do modelo oficial da planilha.",
-    ),
-  ).toBeInTheDocument();
   fireEvent.click(
     screen.getByRole("link", { name: "Voltar para Funcionários" }),
   );
   expect(screen.getByText("Lista de funcionários")).toBeInTheDocument();
-  fetch.mockRestore();
 });
