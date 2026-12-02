@@ -4,8 +4,7 @@
   min-width: 0;
   gap: 16px;
 }
-.actions,
-.pagination {
+.actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -18,18 +17,16 @@
   margin-right: auto;
   min-height: 44px;
 }
-.searchButton {
+.searchAdornment {
   border: 0;
   background: transparent;
   display: grid;
   place-items: center;
   min-width: 44px;
   min-height: 44px;
-  cursor: pointer;
 }
 .primary,
 .secondary,
-.pagination button,
 .error button {
   display: inline-flex;
   align-items: center;
@@ -46,7 +43,6 @@
   color: white;
 }
 .secondary,
-.pagination button,
 .error button {
   background: var(--app-color-surface);
   color: var(--app-color-primary);
@@ -73,12 +69,8 @@
   color: var(--app-color-muted);
   font-size: 0.875rem;
 }
-.pagination {
-  margin-top: 16px;
-}
 .primary:focus-visible,
-.secondary:focus-visible,
-.searchButton:focus-visible {
+.secondary:focus-visible {
   outline: 3px solid var(--app-color-primary);
   outline-offset: 3px;
 }
