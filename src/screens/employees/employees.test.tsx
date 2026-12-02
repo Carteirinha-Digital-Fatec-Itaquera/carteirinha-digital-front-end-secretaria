@@ -92,7 +92,7 @@ describe('Funcionários da Secretaria', () => {
     open('/funcionarios');
     await screen.findByRole('link', { name: 'Nome Social' });
     fill('Nome, e-mail ou matrícula funcional', query);
-    press('Pesquisar');
+    expect(screen.queryByRole('button', { name: 'Pesquisar' })).not.toBeInTheDocument();
     await waitFor(() => expect(requests.some(call => new URLSearchParams(call.path.split('?')[1]).get('q') === query)).toBe(true));
     fireEvent.click(await screen.findByRole('link', { name: 'Nome Social' }));
     expect(await screen.findByText('Aguardando ativação')).toBeInTheDocument();
