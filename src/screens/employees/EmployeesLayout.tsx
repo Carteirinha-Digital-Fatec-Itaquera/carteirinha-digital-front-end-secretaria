@@ -11,11 +11,13 @@ export default function EmployeesLayout({
   children,
   back,
   list = false,
+  beforeTitle,
 }: {
   title: string;
   children: ReactNode;
   back?: boolean;
   list?: boolean;
+  beforeTitle?: ReactNode;
 }) {
   return (
     <div className={layout.layoutContainer}>
@@ -24,6 +26,7 @@ export default function EmployeesLayout({
       </div>
       <main className={layout.contentWrapper}>
         <div className={list ? listStyles.container : styles.page}>
+          {beforeTitle}
           {back && <Link to="/funcionarios">Voltar para Funcionários</Link>}
           {list ? <TitleComp text={title} /> : <h1>{title}</h1>}
           {children}

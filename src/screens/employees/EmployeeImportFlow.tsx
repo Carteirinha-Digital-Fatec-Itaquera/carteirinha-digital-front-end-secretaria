@@ -15,7 +15,20 @@ import {
   type ImportBatch,
   type ImportRow,
 } from "../../api/employee/employeeImport";
-import upload from "../student/upload/style.module.css";
+import {
+  ArrowLeft,
+  FolderOpen,
+  FileSearch,
+  Download,
+  FileText,
+  Users,
+  UserCheck,
+  CheckCircle,
+  AlertTriangle,
+  XCircle,
+  Info,
+} from "lucide-react";
+import { LoadingComp } from "../../components/loading/LoadingComp";
 import styles from "./employeeImport.module.css";
 
 const terminal = (batch: ImportBatch | null) =>
@@ -27,6 +40,14 @@ const message = (error: unknown) =>
     ? error.message
     : "Não foi possível consultar a importação.";
 const prefix = "employee-import.batch.";
+const ANALYSIS_TIMEOUT_MS = 120_000;
+const reviewLabels: Record<string, { label: string; tone: string }> = {
+  READY_CREATE: { label: "Apto ao cadastro", tone: "success" },
+  EXISTS: { label: "Já cadastrado", tone: "neutral" },
+  INVALID: { label: "Dados inválidos", tone: "danger" },
+  AMBIGUOUS: { label: "Requer conferência", tone: "warning" },
+  READY_UPDATE: { label: "Revisar atualização", tone: "warning" },
+};
 export default function EmployeeImport() {
   const navigate = useNavigate();
   const [file, setFile] = useState<File | null>(null);
@@ -45,6 +66,15 @@ export default function EmployeeImport() {
     storageKey = useRef("");
   const controller = useRef(new AbortController());
   const input = useRef<HTMLInputElement>(null);
+  const analyzeButton = useRef<HTMLButtonElement>(null);
+  const previewHeading = useRef<HTMLHeadingElement>(null);
+  const wasAnalyzing = useRef(false);
+  useEffect(() => {
+    if (wasAnalyzing.current && !busy) {
+      (error ? analyzeButton.current : previewHeading.current)?.focus();
+    }
+    wasAnalyzing.current = busy;
+  }, [busy, batch, error]);
   const remember = (id: string) => {
     try {
       if (storageKey.current)
@@ -175,20 +205,35 @@ export default function EmployeeImport() {
     gate.current = true;
     setBusy(true);
     setError("");
+    const operation = new AbortController();
+    const owner = controller.current.signal;
+    const cancel = () => operation.abort();
+    owner.addEventListener("abort", cancel, { once: true });
+    if (owner.aborted) cancel();
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      operation.abort();
+    }, ANALYSIS_TIMEOUT_MS);
     try {
-      const value = await analyzeEmployees(file, controller.current.signal);
+      const value = await analyzeEmployees(file, operation.signal);
+      if (operation.signal.aborted) return;
       remember(value.batchId);
-      const preview = await getImportRows(
-        value.batchId,
-        controller.current.signal,
-      );
-      if (mounted.current) {
+      const preview = await getImportRows(value.batchId, operation.signal);
+      if (mounted.current && !operation.signal.aborted) {
         setBatch(value);
         setRows(preview);
       }
     } catch (cause) {
-      if (mounted.current) setError(message(cause));
+      if (mounted.current && !owner.aborted)
+        setError(
+          timedOut
+            ? "A análise demorou mais que o esperado. Verifique sua conexão e tente novamente."
+            : message(cause),
+        );
     } finally {
+      clearTimeout(timeout);
+      owner.removeEventListener("abort", cancel);
       gate.current = false;
       if (mounted.current) setBusy(false);
     }
@@ -275,7 +320,21 @@ export default function EmployeeImport() {
     if ((progress?.succeeded ?? 0) > 0) navigate("/funcionarios");
   };
   return (
-    <EmployeesLayout title="Importar Funcionários" list>
+    <EmployeesLayout
+      title="Importar Funcionários"
+      list
+      beforeTitle={
+        <nav
+          aria-label="Navegação da importação"
+          className={styles.backNavigation}
+        >
+          <Link className={styles.back} to="/funcionarios">
+            <ArrowLeft size={18} aria-hidden="true" />
+            Voltar para Funcionários
+          </Link>
+        </nav>
+      }
+    >
       <p className={styles.description}>
         Selecione a planilha oficial ou o modelo anterior. A análise não
         cadastra funcionários e os cadastros existentes serão preservados.
@@ -286,129 +345,291 @@ export default function EmployeeImport() {
         </p>
       )}
       {resuming && <p role="status">Recuperando acompanhamento…</p>}
-      <section className={upload.card} aria-label="Importação de funcionários">
-        <div className={upload.caixaUpload}>
+      <section
+        className={styles.uploadCard}
+        aria-label="Importação de funcionários"
+      >
+        <div
+          className={styles.dropZone}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => {
+            event.preventDefault();
+            chooseFile(event.dataTransfer.files[0]);
+          }}
+        >
+          <input
+            ref={input}
+            className={styles.fileInput}
+            type="file"
+            accept=".xlsx,.csv"
+            aria-label="Selecionar planilha de funcionários"
+            disabled={busy || tracking || resuming}
+            onChange={(event) => chooseFile(event.target.files?.[0])}
+          />
+          <span className={styles.uploadIcon}>
+            <CloudArrowUpIcon size={48} aria-hidden="true" />
+          </span>
+          <h2>Selecione ou arraste a planilha</h2>
+          <p id="import-file-help">XLSX ou CSV · até 2 MB · até 1.000 linhas</p>
           <div
-            className={upload.inputArquivoArea}
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={(event) => {
-              event.preventDefault();
-              chooseFile(event.dataTransfer.files[0]);
-            }}
+            className={styles.selectedFile}
+            role="status"
+            id="import-file-name"
           >
-            <input
-              ref={input}
-              className={upload.fileInput}
-              type="file"
-              accept=".xlsx,.csv"
-              aria-label="Selecionar planilha de funcionários"
-              disabled={busy || tracking || resuming}
-              onChange={(event) => chooseFile(event.target.files?.[0])}
-            />
-            <div className={upload.textoUpload}>
-              <CloudArrowUpIcon size={100} color="#005C6D" aria-hidden="true" />
-              <h2>{file?.name ?? "Selecione ou arraste a planilha"}</h2>
-              <p>XLSX ou CSV · até 2 MB · até 1.000 linhas</p>
+            <FileText size={20} aria-hidden="true" />
+            <div>
+              <span>
+                {file ? "Arquivo selecionado" : "Seleção da planilha"}
+              </span>
+              <strong>{file?.name ?? "Nenhum arquivo selecionado"}</strong>
             </div>
           </div>
-          <div className={upload.containerBotao}>
-            <Link className={styles.back} to="/funcionarios">
-              Voltar para Funcionários
-            </Link>
-            <button
-              className={upload.btnEnviar}
-              disabled={busy || tracking || resuming}
-              onClick={() => input.current?.click()}
-            >
-              Selecionar planilha
-            </button>
-            <button
-              className={upload.btnEnviar}
-              disabled={!file || busy || tracking || resuming}
-              onClick={() => void analyze()}
-            >
-              {busy ? "Analisando…" : "Analisar planilha"}
-            </button>
-          </div>
+        </div>
+        <div className={styles.uploadActions}>
+          <button
+            className={styles.secondaryButton}
+            aria-describedby="import-file-name import-file-help"
+            disabled={busy || tracking || resuming}
+            onClick={() => input.current?.click()}
+          >
+            <FolderOpen size={19} aria-hidden="true" />
+            Selecionar planilha
+          </button>
+          <button
+            ref={analyzeButton}
+            className={styles.primaryButton}
+            disabled={!file || busy || tracking || resuming}
+            onClick={() => void analyze()}
+          >
+            <FileSearch size={19} aria-hidden="true" />
+            {busy ? "Analisando…" : "Analisar planilha"}
+          </button>
         </div>
       </section>
       {batch && (
         <section className={styles.preview} aria-label="Prévia da importação">
-          <h2>Prévia da importação</h2>
-          <p>
-            {batch.counts.totalRows} linhas · {batch.counts.totalGroups}{" "}
-            funcionários/grupos · {batch.counts.readyCreate} aptos ·{" "}
-            {batch.counts.exists} já existentes · {batch.counts.invalid}{" "}
-            inválidos · {batch.counts.ambiguous} com conflitos
+          <header className={styles.previewHeader}>
+            <span className={styles.sectionIcon}>
+              <FileSearch size={23} aria-hidden="true" />
+            </span>
+            <div>
+              <h2 ref={previewHeading} tabIndex={-1}>
+                Prévia da importação
+              </h2>
+              <p>
+                Confira os dados encontrados na planilha antes de confirmar o
+                cadastro dos funcionários.
+              </p>
+              {file && (
+                <p className={styles.analyzedFile}>
+                  Arquivo analisado: <strong>{file.name}</strong>
+                </p>
+              )}
+            </div>
+          </header>
+          <dl className={styles.summary} aria-label="Resumo da análise">
+            {[
+              {
+                label: "Registros analisados",
+                value: batch.counts.totalRows,
+                Icon: FileText,
+                tone: "neutral",
+              },
+              {
+                label: "Aptos para cadastro",
+                value: batch.counts.readyCreate,
+                Icon: UserCheck,
+                tone: "success",
+              },
+              {
+                label: "Já cadastrados",
+                value: batch.counts.exists,
+                Icon: Users,
+                tone: "neutral",
+              },
+              {
+                label: "Cadastros inválidos",
+                value: batch.counts.invalid,
+                Icon: XCircle,
+                tone: "danger",
+              },
+              {
+                label: "Conflitos a revisar",
+                value: batch.counts.ambiguous,
+                Icon: AlertTriangle,
+                tone: "warning",
+              },
+            ].map(({ label, value, Icon, tone }) => (
+              <div
+                key={label}
+                className={[styles.metric, styles[tone]].join(" ")}
+              >
+                <dt>
+                  <Icon size={18} aria-hidden="true" />
+                  {label}
+                </dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className={styles.previewNote}>
+            <Info size={18} aria-hidden="true" />
+            <span>
+              Somente novos cadastros serão importados. Validade pendente é
+              preservada e não libera a carteirinha.
+            </span>
           </p>
-          <p>
-            Somente novos cadastros serão importados. Validade pendente é
-            preservada e não libera a carteirinha.
+          <p className={styles.tableHint} id="import-table-help">
+            Confira cada linha. Em telas menores, deslize a tabela para
+            consultar todas as colunas.
           </p>
-          <div className={styles.tableScroll}>
+          <div
+            className={styles.tableScroll}
+            role="region"
+            aria-label="Dados analisados da planilha com rolagem horizontal"
+            aria-describedby="import-table-help"
+            tabIndex={0}
+          >
             <table>
+              <caption className={styles.srOnly}>
+                Funcionários analisados, situação da validação e dados
+                informados na planilha
+              </caption>
               <thead>
                 <tr>
-                  <th>Linha</th>
-                  <th>Matrícula / Nome</th>
-                  <th>E-mail</th>
-                  <th>Contrato / Emprego</th>
-                  <th>Admissão</th>
-                  <th>Validade</th>
-                  <th>Análise</th>
+                  {[
+                    "Linha",
+                    "Validação",
+                    "Matrícula funcional",
+                    "Nome",
+                    "E-mail",
+                    "Contrato",
+                    "Cargo / função",
+                    "Admissão",
+                    "Validade",
+                  ].map((label) => (
+                    <th key={label} scope="col">
+                      {label}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
-                  <tr key={row.id}>
-                    <td>{row.rowNumber}</td>
-                    <td>
-                      {row.input.registrationNumber}
-                      <br />
-                      {row.input.name ?? "—"}
-                    </td>
-                    <td>{row.input.email}</td>
-                    <td>
-                      {row.input.contractType ?? "Modelo anterior"}
-                      <br />
-                      {row.input.assignmentTitle}
-                    </td>
-                    <td>{date(row.input.admissionDate)}</td>
-                    <td>
-                      {row.input.validityPending
-                        ? "Pendente prorrogação"
-                        : row.input.validUntil
-                          ? date(row.input.validUntil)
-                          : row.input.contractType === "INDETERMINADO"
-                            ? "Indeterminada"
-                            : "Sem data informada"}
-                    </td>
-                    <td>
-                      {row.errorMessage ??
-                        (row.decision === "READY_CREATE"
-                          ? "Apto ao cadastro"
-                          : row.decision)}
-                    </td>
-                  </tr>
-                ))}
+                {rows.map((row) => {
+                  const review = reviewLabels[row.decision] ?? {
+                    label: "Requer revisão",
+                    tone: "warning",
+                  };
+                  const attention =
+                    row.decision === "INVALID" || row.decision === "AMBIGUOUS";
+                  return (
+                    <tr
+                      key={row.id}
+                      className={attention ? styles.rowAttention : undefined}
+                    >
+                      <td className={styles.lineCell}>{row.rowNumber}</td>
+                      <td className={styles.validationCell}>
+                        <span
+                          className={[styles.badge, styles[review.tone]].join(
+                            " ",
+                          )}
+                        >
+                          {row.decision === "READY_CREATE" ? (
+                            <CheckCircle size={14} aria-hidden="true" />
+                          ) : attention ? (
+                            <AlertTriangle size={14} aria-hidden="true" />
+                          ) : (
+                            <Info size={14} aria-hidden="true" />
+                          )}
+                          {review.label}
+                        </span>
+                        {row.errorMessage && (
+                          <p className={styles.validationMessage}>
+                            {row.errorMessage}
+                          </p>
+                        )}
+                      </td>
+                      <td className={styles.registrationCell}>
+                        {row.input.registrationNumber ?? "—"}
+                      </td>
+                      <td className={styles.nameCell}>
+                        {row.input.name ?? "—"}
+                      </td>
+                      <td className={styles.emailCell}>
+                        {row.input.email ?? "—"}
+                      </td>
+                      <td className={styles.contractCell}>
+                        {row.input.contractType ?? "Não informado"}
+                      </td>
+                      <td className={styles.roleCell}>
+                        {row.input.assignmentTitle ?? "—"}
+                      </td>
+                      <td className={styles.dateCell}>
+                        {date(row.input.admissionDate)}
+                      </td>
+                      <td className={styles.validityCell}>
+                        {row.input.validityPending ? (
+                          <span className={styles.pendingValidity}>
+                            Pendente prorrogação
+                          </span>
+                        ) : row.input.validUntil ? (
+                          date(row.input.validUntil)
+                        ) : row.input.contractType === "INDETERMINADO" ? (
+                          "Indeterminada"
+                        ) : (
+                          "Sem data informada"
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
-          <div className={styles.actions}>
-            <button
-              disabled={
-                !eligible.length ||
-                batch.state !== "ANALYZED" ||
-                tracking ||
-                busy
-              }
-              onClick={() => setConfirmVisible(true)}
-            >
-              Importar {eligible.length} novos funcionários
-            </button>
-            <button onClick={report}>Baixar relatório</button>
-          </div>
+          <footer className={styles.previewFooter}>
+            <p>
+              <strong>{eligible.length}</strong> novos funcionários aptos ao
+              cadastro.
+              <span>
+                Registros inválidos e existentes não serão importados.
+              </span>
+            </p>
+            <div className={styles.actions}>
+              <button className={styles.secondaryButton} onClick={report}>
+                <Download size={18} aria-hidden="true" />
+                Baixar relatório
+              </button>
+              <button
+                className={styles.primaryButton}
+                disabled={
+                  !eligible.length ||
+                  batch.state !== "ANALYZED" ||
+                  tracking ||
+                  busy
+                }
+                onClick={() => setConfirmVisible(true)}
+              >
+                <UserCheck size={18} aria-hidden="true" />
+                Importar {eligible.length} novos funcionários
+              </button>
+            </div>
+          </footer>
         </section>
+      )}
+      {busy && (
+        <Modal label="Analisando planilha">
+          <div className={styles.analysis} aria-busy="true">
+            <div className={styles.analysisSpinner}>
+              <LoadingComp />
+            </div>
+            <h2>Analisando planilha</h2>
+            <p>
+              Estamos verificando os dados dos funcionários e validando as
+              informações da planilha. Aguarde enquanto concluímos a análise.
+            </p>
+            <span className={styles.analysisFile}>{file?.name}</span>
+          </div>
+        </Modal>
       )}
       <MessageModal
         visible={confirmVisible}
