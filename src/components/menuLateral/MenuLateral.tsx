@@ -1,3 +1,4 @@
+import { useEmployeeContracts } from "../../screens/employees/useEmployeeContracts";
 import { apiRequest } from "../../api/config/apiRequest";
 import { logoutSession } from "../../api/auth/session";
 import { useEffect, useRef, useState } from "react";
@@ -24,6 +25,7 @@ import { getPendingPhotos } from "../../api/student/getPendingPhotos";
 export default function MenuLateral({
   pendingPhotoCount,
 }: { pendingPhotoCount?: number | null } = {}) {
+  const contracts = useEmployeeContracts();
   const navigate = useNavigate();
   const location = useLocation();
   const [fetchedCount, setFetchedCount] = useState<number | null>(null);
@@ -191,14 +193,18 @@ export default function MenuLateral({
               (location.pathname === "/creditos" ||
                 location.pathname.startsWith("/creditos/")));
           const count =
-            path === "/fotos"
-              ? photoCount
-              : path === "/suporte"
-                ? supportCount
-                : null;
+            path === "/funcionarios"
+              ? (contracts.data?.totalEmployees ?? null)
+              : path === "/fotos"
+                ? photoCount
+                : path === "/suporte"
+                  ? supportCount
+                  : null;
           const accessibleLabel =
             count && count > 0
-              ? `${label}: ${count} aguardando análise`
+              ? path === "/funcionarios"
+                ? `${label}: ${count} contratos precisam de atenção`
+                : `${label}: ${count} aguardando análise`
               : label;
           return (
             <button

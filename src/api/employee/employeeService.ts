@@ -29,6 +29,13 @@ interface EmployeeIdentity {
   email: string;
   registrationNumber: string | null;
   accountStatus: AccountStatus;
+  contractStatus?:
+    | "CURRENT"
+    | "DUE_SOON"
+    | "EXPIRED"
+    | "ENDED"
+    | "PENDING_EXTENSION"
+    | null;
 }
 export interface EmployeeItem extends EmployeeIdentity {
   assignmentTitles: string[];
@@ -87,16 +94,18 @@ export function listEmployees(
   return apiRequest<EmployeePage>(root + "?" + filters, { signal });
 }
 
-export function createEmployee(
+export async function createEmployee(
   input: EmployeeInput,
   requestId: string,
   signal?: AbortSignal,
 ) {
-  return apiRequest<EmployeeDetails>(root, {
+  const result = await apiRequest<EmployeeDetails>(root, {
     method: "POST",
     body: JSON.stringify({ ...input, requestId }),
     signal,
   });
+  window.dispatchEvent(new Event("employees:updated"));
+  return result;
 }
 
 export function getEmployee(id: string, signal?: AbortSignal) {
@@ -126,19 +135,21 @@ export type AssignmentPatch = {
   active?: boolean;
 };
 
-export function editEmployee(
+export async function editEmployee(
   id: string,
   data: VersionedReason & EmployeePatch,
   signal: AbortSignal,
 ) {
-  return apiRequest<EmployeeDetails>(employeePath(id), {
+  const result = await apiRequest<EmployeeDetails>(employeePath(id), {
     method: "PATCH",
     body: JSON.stringify(data),
     signal,
   });
+  window.dispatchEvent(new Event("employees:updated"));
+  return result;
 }
 
-export function saveAssignment(
+export async function saveAssignment(
   id: string,
   assignmentId: string | undefined,
   data: VersionedReason & AssignmentPatch,
@@ -148,21 +159,25 @@ export function saveAssignment(
     employeePath(id) +
     "/funcoes" +
     (assignmentId ? "/" + encodeURIComponent(assignmentId) : "");
-  return apiRequest<{ version: number }>(path, {
+  const result = await apiRequest<{ version: number }>(path, {
     method: assignmentId ? "PATCH" : "POST",
     body: JSON.stringify(data),
     signal,
   });
+  window.dispatchEvent(new Event("employees:updated"));
+  return result;
 }
 
-export function changeArchive(
+export async function changeArchive(
   id: string,
   restore: boolean,
   data: VersionedReason,
   signal: AbortSignal,
 ) {
-  return apiRequest<EmployeeDetails>(
+  const result = await apiRequest<EmployeeDetails>(
     employeePath(id) + (restore ? "/restaurar" : ""),
     { method: restore ? "POST" : "DELETE", body: JSON.stringify(data), signal },
   );
+  window.dispatchEvent(new Event("employees:updated"));
+  return result;
 }

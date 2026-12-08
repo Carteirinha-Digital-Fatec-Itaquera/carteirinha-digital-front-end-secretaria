@@ -1,3 +1,4 @@
+import EmployeeContractAttention from "./EmployeeContractAttention";
 import { memo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { FiSearch } from "react-icons/fi";
@@ -38,6 +39,18 @@ const EmployeeRow = memo(function EmployeeRow({
         >
           {accountLabels[employee.accountStatus]}
         </span>
+        {employee.contractStatus && employee.contractStatus !== "CURRENT" && (
+          <span className={styles.contractBadge}>
+            {
+              {
+                DUE_SOON: "Próximo do vencimento",
+                EXPIRED: "Contrato expirado — renovação pendente",
+                ENDED: "Contrato encerrado",
+                PENDING_EXTENSION: "Validade pendente de prorrogação",
+              }[employee.contractStatus]
+            }
+          </span>
+        )}
       </td>
       <td>
         {employee.assignmentTitles.join(" · ") || "Nenhuma função vigente"}
@@ -89,6 +102,9 @@ export default function EmployeesList() {
           Funcionário arquivado. O acesso foi revogado.
         </p>
       )}
+      <EmployeeContractAttention
+        onChanged={() => setAttempt((value) => value + 1)}
+      />
       <section className={list.filterBar} aria-label="Cadastro de funcionários">
         <form
           onSubmit={(event) => event.preventDefault()}
