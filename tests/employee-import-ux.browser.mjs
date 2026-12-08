@@ -57,7 +57,7 @@ const record = [
     "pessoa.existente@cps.sp.gov.br",
   ],
   [
-    "12",
+    "matricula-invalida",
     "Pessoa Fictícia Inválida",
     "INDETERMINADO",
     "Docente",
@@ -144,7 +144,7 @@ try {
         i === 3
           ? "Funcionário já cadastrado. O cadastro existente será preservado."
           : i === 4
-            ? "Matrícula funcional inválida. Informe cinco dígitos."
+            ? "Matrícula funcional inválida. Informe de 1 a 40 dígitos como texto."
             : i === 5
               ? "Matrícula e e-mail correspondem a cadastros diferentes. Confira os dados."
               : null,
@@ -291,18 +291,16 @@ try {
       if (p === "/funcionarios")
         return reply({
           items: created
-            ? rows
-                .slice(0, 3)
-                .map((r) => ({
-                  id: r.id,
-                  name: r.input.name,
-                  displayName: r.input.name,
-                  email: r.input.email,
-                  registrationNumber: r.input.registrationNumber,
-                  accountStatus: "ACTIVE",
-                  assignmentTitles: [r.input.assignmentTitle],
-                  photo: { approvedPhotoId: null },
-                }))
+            ? rows.slice(0, 3).map((r) => ({
+                id: r.id,
+                name: r.input.name,
+                displayName: r.input.name,
+                email: r.input.email,
+                registrationNumber: r.input.registrationNumber,
+                accountStatus: "ACTIVE",
+                assignmentTitles: [r.input.assignmentTitle],
+                photo: { approvedPhotoId: null },
+              }))
             : [],
           nextCursor: null,
         });
