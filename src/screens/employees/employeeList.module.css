@@ -89,3 +89,15 @@
   min-height: 0;
   flex-shrink: 0;
 }
+
+.contractBadge {
+  display: block;
+  margin-top: 8px;
+  padding: 5px 8px;
+  background: #fff3d6;
+  color: #604600;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  max-width: 220px;
+  white-space: normal;
+}

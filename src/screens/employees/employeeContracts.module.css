@@ -1,0 +1,124 @@
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  margin: 16px 0 24px;
+  border: 1px solid #d4aa42;
+  border-radius: 14px;
+  background: #fff9e9;
+  color: #443407;
+}
+.notice > svg {
+  flex-shrink: 0;
+}
+.notice > div {
+  flex: 1;
+}
+.notice p {
+  margin: 6px 0 0;
+}
+.notice button,
+.dialog button {
+  border: 1px solid #005c6d;
+  background: #005c6d;
+  color: #fff;
+  border-radius: 10px;
+  padding: 12px 18px;
+  min-height: 48px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dialog {
+  max-width: 760px;
+  width: min(760px, calc(100vw - 32px));
+}
+.dialog h2 {
+  color: #005c6d;
+}
+.dialog h3 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 1.15rem;
+}
+.contract {
+  border: 1px solid #d7e4e8;
+  border-radius: 12px;
+  padding: 18px;
+  margin: 20px 0;
+  background: #f8fbfc;
+}
+.contract dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.contract dt {
+  font-size: 0.8rem;
+  color: #4a6270;
+}
+.contract dd {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dialog button.danger {
+  background: #8f2525;
+  border-color: #8f2525;
+}
+.dialog button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.dialog button:focus-visible,
+.notice button:focus-visible,
+.reason textarea:focus-visible {
+  outline: 3px solid #118298;
+  outline-offset: 3px;
+}
+.reason {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 20px 0;
+}
+.reason textarea {
+  min-height: 90px;
+  max-width: 100%;
+  border: 1px solid #647c86;
+  border-radius: 8px;
+  padding: 10px;
+}
+.error {
+  color: #9e2020;
+}
+.warning {
+  color: #755400;
+}
+@media (max-width: 600px) {
+  .notice {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .notice > div {
+    flex-basis: 75%;
+  }
+  .notice button {
+    width: 100%;
+  }
+  .contract dl {
+    grid-template-columns: 1fr;
+  }
+  .actions {
+    flex-direction: column;
+  }
+  .actions button {
+    width: 100%;
+  }
+}
