@@ -34,6 +34,7 @@ interface EmployeeIdentity {
     | "DUE_SOON"
     | "EXPIRED"
     | "ENDED"
+    | "REVIEW_REQUIRED"
     | "PENDING_EXTENSION"
     | null;
 }
@@ -56,6 +57,7 @@ export interface EmployeeDetails extends EmployeeIdentity {
       | "EXPIRED"
       | "ENDED"
       | "ARCHIVED"
+      | "REVIEW_REQUIRED"
       | "PENDING_EXTENSION";
     contractType?: string | null;
     validityPending?: boolean;
@@ -116,7 +118,13 @@ export function getEmployeeAccess(id: string, signal?: AbortSignal) {
   return apiRequest<AccessStatus>(employeePath(id) + "/acesso", { signal });
 }
 
-export type VersionedReason = { expectedVersion: number; reason: string };
+export type VersionedReason = {
+  expectedVersion: number;
+  reason: string;
+  reopenAssignmentId?: string;
+  reopenDecisionId?: string;
+  expectedValidUntil?: string;
+};
 export type EmployeePatch = Partial<
   Pick<
     EmployeeDetails,
@@ -181,3 +189,19 @@ export async function changeArchive(
   window.dispatchEvent(new Event("employees:updated"));
   return result;
 }
+
+export interface RestorationPreview {
+  employeeId: string;
+  expectedVersion: number;
+  requiresContractReview: boolean;
+  canRestore: boolean;
+  blockReason: string | null;
+  assignment: {
+    id: string;
+    decisionId: string;
+    title: string;
+    validUntil: string;
+  } | null;
+}
+export const getRestorationPreview = (id: string, signal?: AbortSignal) =>
+  apiRequest<RestorationPreview>(employeePath(id) + "/restauracao", { signal });

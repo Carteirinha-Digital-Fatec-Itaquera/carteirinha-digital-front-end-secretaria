@@ -23,6 +23,8 @@ let access: typeof inactiveAccess | (Omit<typeof inactiveAccess, 'lastDeliverySt
 });
 let version: number;
 let archived: boolean;
+let contractRestore: boolean;
+let previewBlocked: boolean;
 let editConflict: boolean;
 let currentName: string;
 let createErrors: Array<Response>;
@@ -33,6 +35,8 @@ beforeEach(() => {
   access = inactiveAccess;
   version = 3;
   archived = false;
+  contractRestore = false;
+  previewBlocked = false;
   editConflict = false;
   currentName = detail.name;
   createErrors = [];
@@ -46,6 +50,7 @@ beforeEach(() => {
     if (token !== 'Bearer ' + jwt('secretary')) return json({ message: 'Acesso proibido' }, 403);
     if (url.pathname === '/funcionarios' && method === 'POST') return createErrors.shift() ?? json(detail, 201);
     if (url.pathname === '/funcionarios') return json({ items: [{ ...detail, assignmentTitles: ['Docente', 'Coordenação'] }], nextCursor: null });
+    if (url.pathname.endsWith('/restauracao')) return json({employeeId:id,expectedVersion:version,requiresContractReview:contractRestore,canRestore:!previewBlocked,blockReason:previewBlocked?'Histórico incompatível. Confira a Secretaria.':null,assignment:contractRestore?{id:'role-1',decisionId:'decision-1',title:'Docente',validUntil:'2020-01-01'}:null});
     if (url.pathname.endsWith('/acesso')) return json(access);
     if (method === 'PATCH' && url.pathname === '/funcionarios/' + id && editConflict) {
       editConflict = false;
@@ -201,10 +206,56 @@ describe('Funcionários da Secretaria', () => {
     fireEvent.click(await screen.findByRole('link', { name: 'Nome Social' }));
     await screen.findByRole('button', { name: 'Restaurar funcionário' });
     press('Restaurar funcionário');
+    await screen.findByRole('button', { name: 'Confirmar restauração' });
     fill('Motivo', 'Revisão administrativa');
     press('Confirmar restauração');
     expect(await screen.findByText(/Funcionário restaurado/)).toBeInTheDocument();
     expect(requests.find(call => call.method === 'DELETE')?.body).toEqual({ expectedVersion: 3, reason: 'Encerramento de vínculo' });
     expect(requests.find(call => call.path.endsWith('/restaurar'))?.body).toEqual({ expectedVersion: 4, reason: 'Revisão administrativa' });
+  });
+});
+
+describe("Reabertura explícita do contrato encerrado", () => {
+  it("mostra vencimento, cancela sem restaurar e envia o contexto confirmado", async () => {
+    archived = true;
+    contractRestore = true;
+    open("/funcionarios/" + id);
+    await screen.findByRole("button", { name: "Restaurar funcionário" });
+    press("Restaurar funcionário");
+    await screen.findByRole("dialog", {
+      name: "Restaurar funcionário com contrato vencido?",
+    });
+    expect(
+      screen.getByText(/Será necessário regularizar o vínculo/),
+    ).toBeInTheDocument();
+    expect(requests.some((r) => r.path.endsWith("/restaurar"))).toBe(false);
+    press("Cancelar");
+    expect(requests.some((r) => r.path.endsWith("/restaurar"))).toBe(false);
+    press("Restaurar funcionário");
+    await screen.findByRole("button", { name: "Confirmar restauração" });
+    fill("Motivo", "Reabrir para revisão administrativa");
+    press("Confirmar restauração");
+    await screen.findByText(/Funcionário restaurado/);
+    expect(
+      requests.find((r) => r.path.endsWith("/restaurar"))?.body,
+    ).toMatchObject({
+      expectedVersion: 3,
+      reopenAssignmentId: "role-1",
+      reopenDecisionId: "decision-1",
+      expectedValidUntil: "2020-01-01",
+    });
+  });
+  it("bloqueia restauração quando o histórico não permite identificar o vínculo", async () => {
+    archived = true;
+    contractRestore = true;
+    previewBlocked = true;
+    open("/funcionarios/" + id);
+    await screen.findByRole("button", { name: "Restaurar funcionário" });
+    press("Restaurar funcionário");
+    await screen.findByText("Histórico incompatível. Confira a Secretaria.");
+    expect(
+      screen.queryByRole("button", { name: "Confirmar restauração" }),
+    ).not.toBeInTheDocument();
+    expect(requests.some((r) => r.path.endsWith("/restaurar"))).toBe(false);
   });
 });

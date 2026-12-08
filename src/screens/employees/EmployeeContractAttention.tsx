@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CalendarClock } from "lucide-react";
 import Modal from "../../components/modal/Modal";
@@ -196,7 +197,15 @@ export default function EmployeeContractAttention({
                 </p>
               )}
               {item.renewalBlockReason && (
-                <p role="note">{item.renewalBlockReason}</p>
+                <p role="note">
+                  {item.renewalBlockReason}{" "}
+                  <Link
+                    to={"/funcionarios/" + encodeURIComponent(item.employeeId)}
+                    onClick={() => setOpen(false)}
+                  >
+                    Consultar e regularizar vínculo
+                  </Link>
+                </p>
               )}
               <div className={styles.actions}>
                 <button

@@ -43,6 +43,7 @@ const EmployeeRow = memo(function EmployeeRow({
           <span className={styles.contractBadge}>
             {
               {
+                REVIEW_REQUIRED: "Contrato em revisão — regularização pendente",
                 DUE_SOON: "Próximo do vencimento",
                 EXPIRED: "Contrato expirado — renovação pendente",
                 ENDED: "Contrato encerrado",
