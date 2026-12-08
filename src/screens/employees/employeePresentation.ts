@@ -6,6 +6,7 @@ export const accountLabels = {
   ARCHIVED: "Arquivada",
 };
 export const assignmentLabels = {
+  REVIEW_REQUIRED: "Regularização contratual pendente",
   PENDING_EXTENSION: "Pendente prorrogação",
   ACTIVE: "Vigente",
   FUTURE: "Futura",

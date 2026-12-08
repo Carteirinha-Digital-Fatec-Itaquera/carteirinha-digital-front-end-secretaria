@@ -3,6 +3,8 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { ApiRequestError } from "../../api/config/apiRequest";
 import {
   getEmployee,
+  getRestorationPreview,
+  type RestorationPreview,
   getEmployeeAccess,
   changeArchive,
   type AccessStatus,
@@ -31,6 +33,10 @@ function EmployeeRecord({ id }: { id: string }) {
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [restorePreview, setRestorePreview] =
+    useState<RestorationPreview | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const previewRequest = useRef<AbortController | null>(null);
   const [reason, setReason] = useState("");
   const [success, setSuccess] = useState("");
   const [registered, setRegistered] = useState(
@@ -64,12 +70,70 @@ function EmployeeRecord({ id }: { id: string }) {
     return () => controller.abort();
   }, [id, reload]);
 
-  useEffect(() => () => sendingRequest.current?.abort(), []);
+  useEffect(
+    () => () => {
+      sendingRequest.current?.abort();
+      previewRequest.current?.abort();
+    },
+    [],
+  );
 
   const current = record?.reload === reload ? record : undefined;
   const employee = current?.employee;
   const access = current?.access;
   const archive = employee?.accountStatus !== "ARCHIVED";
+  const archiveTitle = archive
+    ? "Arquivar funcionário"
+    : restorePreview?.requiresContractReview
+      ? restorePreview.assignment?.validUntil &&
+        restorePreview.assignment.validUntil <
+          new Intl.DateTimeFormat("en-CA", {
+            timeZone: "America/Sao_Paulo",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+          }).format(new Date())
+        ? "Restaurar funcionário com contrato vencido?"
+        : "Restaurar funcionário com contrato encerrado?"
+      : "Restaurar funcionário";
+  async function prepareArchive() {
+    if (!employee || preparing || previewRequest.current) return;
+    setReason("");
+    setOutcome(undefined);
+    setRestorePreview(null);
+    if (archive) {
+      setArchiveOpen(true);
+      return;
+    }
+    const request = new AbortController();
+    previewRequest.current = request;
+    setPreparing(true);
+    try {
+      const preview = await getRestorationPreview(id, request.signal);
+      if (request.signal.aborted) return;
+      if (preview.expectedVersion !== employee.version) {
+        setReload((v) => v + 1);
+        setOutcome({
+          error:
+            "O cadastro mudou. Confira os dados atualizados antes de restaurar.",
+        });
+        return;
+      }
+      setRestorePreview(preview);
+      if (!preview.canRestore) {
+        setOutcome({
+          error: preview.blockReason ?? "Restauração indisponível.",
+        });
+        return;
+      }
+      setArchiveOpen(true);
+    } catch (error) {
+      if (!request.signal.aborted) setOutcome({ error: employeeError(error) });
+    } finally {
+      previewRequest.current = null;
+      if (!request.signal.aborted) setPreparing(false);
+    }
+  }
   async function submitArchive() {
     if (!employee || sendingRequest.current || reason.trim().length < 3) return;
     const controller = new AbortController();
@@ -80,7 +144,19 @@ function EmployeeRecord({ id }: { id: string }) {
       await changeArchive(
         id,
         !archive,
-        { expectedVersion: employee.version, reason: reason.trim() },
+        {
+          expectedVersion: employee.version,
+          reason: reason.trim(),
+          ...(!archive &&
+          restorePreview?.requiresContractReview &&
+          restorePreview.assignment
+            ? {
+                reopenAssignmentId: restorePreview.assignment.id,
+                reopenDecisionId: restorePreview.assignment.decisionId,
+                expectedValidUntil: restorePreview.assignment.validUntil,
+              }
+            : {}),
+        },
         controller.signal,
       );
       if (controller.signal.aborted) return;
@@ -130,6 +206,19 @@ function EmployeeRecord({ id }: { id: string }) {
 
   return (
     <EmployeesLayout title="Cadastro de funcionário" back>
+      {employee?.contractStatus && employee.contractStatus !== "CURRENT" && (
+        <p role="status" className={styles.notice}>
+          {
+            {
+              EXPIRED: "Contrato expirado — renovação pendente",
+              REVIEW_REQUIRED: "Contrato em revisão — regularização pendente",
+              DUE_SOON: "Próximo do vencimento",
+              ENDED: "Contrato encerrado",
+              PENDING_EXTENSION: "Validade pendente de prorrogação",
+            }[employee.contractStatus]
+          }
+        </p>
+      )}
       {success && (
         <p className={styles.notice} role="status">
           {success}
@@ -183,11 +272,9 @@ function EmployeeRecord({ id }: { id: string }) {
               )}
               <button
                 className={archive ? styles.danger : undefined}
-                disabled={sending}
+                disabled={sending || preparing}
                 onClick={() => {
-                  setReason("");
-                  setOutcome(undefined);
-                  setArchiveOpen(true);
+                  void prepareArchive();
                 }}
               >
                 {archive ? "Excluir funcionário" : "Restaurar funcionário"}
@@ -295,9 +382,10 @@ function EmployeeRecord({ id }: { id: string }) {
         </>
       )}
       {outcome?.error && <p role="alert">{outcome.error}</p>}
+      {preparing && <p role="status">Conferindo o contexto da restauração…</p>}
       {employee && archiveOpen && (
         <Modal
-          label={archive ? "Arquivar funcionário" : "Restaurar funcionário"}
+          label={archiveTitle}
           onDismiss={sending ? undefined : () => setArchiveOpen(false)}
         >
           <form
@@ -307,16 +395,16 @@ function EmployeeRecord({ id }: { id: string }) {
               void submitArchive();
             }}
           >
-            <h2>
-              {archive ? "Arquivar funcionário" : "Restaurar funcionário"}
-            </h2>
+            <h2>{archiveTitle}</h2>
             <p>
               <strong>{employee.displayName}</strong>
             </p>
             <p>
               {archive
                 ? "O cadastro será arquivado. O acesso e as sessões serão revogados."
-                : "O cadastro voltará à lista ativa. A Secretaria deverá conferir o estado das funções e do acesso."}
+                : restorePreview?.requiresContractReview
+                  ? `O cadastro de ${employee.displayName} será restaurado, mas o contrato possui vencimento em ${dateLabel(restorePreview.assignment?.validUntil ?? null)}. Será necessário regularizar o vínculo antes que a carteirinha volte a ser válida. Somente o vínculo indicado será reaberto para revisão; o histórico da não renovação será preservado.`
+                  : "O cadastro voltará à lista ativa. A Secretaria deverá conferir o estado das funções e do acesso."}
             </p>
             <label className={styles.reason}>
               Motivo

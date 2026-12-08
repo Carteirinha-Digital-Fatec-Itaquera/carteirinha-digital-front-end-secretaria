@@ -1,3 +1,4 @@
+import { MemoryRouter } from "react-router-dom";
 import {
   cleanup,
   fireEvent,
@@ -63,7 +64,12 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
-const mount = () => render(<EmployeeContractAttention onChanged={changed} />);
+const mount = () =>
+  render(
+    <MemoryRouter>
+      <EmployeeContractAttention onChanged={changed} />
+    </MemoryRouter>,
+  );
 const choose = (label = "Renovar contrato") => {
   fireEvent.click(screen.getByRole("button", { name: "Ver detalhes" }));
   fireEvent.click(screen.getByRole("button", { name: label }));
